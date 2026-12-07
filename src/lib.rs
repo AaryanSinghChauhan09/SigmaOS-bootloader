@@ -13,8 +13,8 @@
 //! - Template Method: BootloaderManager defines workflow
 //! - Command Pattern: Boot operations as commands
 
-use std::fmt;
 use std::error::Error;
+use std::fmt;
 
 /// A boot entry (EFI BootXXXX).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,7 +57,9 @@ impl fmt::Display for BootloaderError {
 impl std::error::Error for BootloaderError {}
 
 impl BootloaderConfig {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     pub fn add_entry(&mut self, entry: BootEntry) -> Result<(), BootloaderError> {
         if self.entries.iter().any(|e| e.id == entry.id) {
@@ -67,12 +69,17 @@ impl BootloaderConfig {
         Ok(())
     }
 
-    pub fn set_default(&mut self, id: impl Into<String>) { self.default = Some(id.into()); }
+    pub fn set_default(&mut self, id: impl Into<String>) {
+        self.default = Some(id.into());
+    }
 
-    pub fn set_timeout(&mut self, sec: u32) { self.timeout_sec = sec; }
+    pub fn set_timeout(&mut self, sec: u32) {
+        self.timeout_sec = sec;
+    }
 
     pub fn default_entry(&self) -> Option<&BootEntry> {
-        self.default.as_ref()
+        self.default
+            .as_ref()
             .and_then(|id| self.entries.iter().find(|e| e.id == *id))
             .or_else(|| self.entries.first())
     }
@@ -83,25 +90,30 @@ impl BootloaderConfig {
 pub trait Bootloader {
     /// Install the bootloader
     fn install(&self) -> Result<(), Box<dyn Error>>;
-    
+
     /// Uninstall the bootloader
     fn uninstall(&self) -> Result<(), Box<dyn Error>>;
-    
+
     /// Add a kernel entry
-    fn add_kernel_entry(&self, kernel_version: &str, kernel_path: &str, initrd_path: &str) -> Result<(), Box<dyn Error>>;
-    
+    fn add_kernel_entry(
+        &self,
+        kernel_version: &str,
+        kernel_path: &str,
+        initrd_path: &str,
+    ) -> Result<(), Box<dyn Error>>;
+
     /// Remove a kernel entry
     fn remove_kernel_entry(&self, kernel_version: &str) -> Result<(), Box<dyn Error>>;
-    
+
     /// Set default boot entry
     fn set_default_entry(&self, entry_id: &str) -> Result<(), Box<dyn Error>>;
-    
+
     /// List all boot entries
     fn list_entries(&self) -> Result<Vec<BootEntry>, Box<dyn Error>>;
-    
+
     /// Enable Secure Boot
     fn enable_secure_boot(&self) -> Result<(), Box<dyn Error>>;
-    
+
     /// Disable Secure Boot
     fn disable_secure_boot(&self) -> Result<(), Box<dyn Error>>;
 }
@@ -126,37 +138,45 @@ impl Bootloader for SystemdBoot {
         println!("Installing systemd-boot to {}", self.esp_path);
         Ok(())
     }
-    
+
     fn uninstall(&self) -> Result<(), Box<dyn Error>> {
         println!("Uninstalling systemd-boot from {}", self.esp_path);
         Ok(())
     }
-    
-    fn add_kernel_entry(&self, kernel_version: &str, kernel_path: &str, initrd_path: &str) -> Result<(), Box<dyn Error>> {
-        println!("Adding kernel entry: {} -> {} with initrd {}", kernel_version, kernel_path, initrd_path);
+
+    fn add_kernel_entry(
+        &self,
+        kernel_version: &str,
+        kernel_path: &str,
+        initrd_path: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        println!(
+            "Adding kernel entry: {} -> {} with initrd {}",
+            kernel_version, kernel_path, initrd_path
+        );
         Ok(())
     }
-    
+
     fn remove_kernel_entry(&self, kernel_version: &str) -> Result<(), Box<dyn Error>> {
         println!("Removing kernel entry: {}", kernel_version);
         Ok(())
     }
-    
+
     fn set_default_entry(&self, entry_id: &str) -> Result<(), Box<dyn Error>> {
         println!("Setting default entry: {}", entry_id);
         Ok(())
     }
-    
+
     fn list_entries(&self) -> Result<Vec<BootEntry>, Box<dyn Error>> {
         println!("Listing boot entries from {}", self.esp_path);
         Ok(vec![])
     }
-    
+
     fn enable_secure_boot(&self) -> Result<(), Box<dyn Error>> {
         println!("Enabling Secure Boot for systemd-boot");
         Ok(())
     }
-    
+
     fn disable_secure_boot(&self) -> Result<(), Box<dyn Error>> {
         println!("Disabling Secure Boot for systemd-boot");
         Ok(())
@@ -183,37 +203,42 @@ impl Bootloader for Grub {
         println!("Installing GRUB to {}", self.install_device);
         Ok(())
     }
-    
+
     fn uninstall(&self) -> Result<(), Box<dyn Error>> {
         println!("Uninstalling GRUB from {}", self.install_device);
         Ok(())
     }
-    
-    fn add_kernel_entry(&self, kernel_version: &str, _kernel_path: &str, _initrd_path: &str) -> Result<(), Box<dyn Error>> {
+
+    fn add_kernel_entry(
+        &self,
+        kernel_version: &str,
+        _kernel_path: &str,
+        _initrd_path: &str,
+    ) -> Result<(), Box<dyn Error>> {
         println!("Adding GRUB menu entry for kernel: {}", kernel_version);
         Ok(())
     }
-    
+
     fn remove_kernel_entry(&self, kernel_version: &str) -> Result<(), Box<dyn Error>> {
         println!("Removing GRUB menu entry for kernel: {}", kernel_version);
         Ok(())
     }
-    
+
     fn set_default_entry(&self, entry_id: &str) -> Result<(), Box<dyn Error>> {
         println!("Setting GRUB default entry: {}", entry_id);
         Ok(())
     }
-    
+
     fn list_entries(&self) -> Result<Vec<BootEntry>, Box<dyn Error>> {
         println!("Listing GRUB menu entries");
         Ok(vec![])
     }
-    
+
     fn enable_secure_boot(&self) -> Result<(), Box<dyn Error>> {
         println!("Enabling Secure Boot for GRUB");
         Ok(())
     }
-    
+
     fn disable_secure_boot(&self) -> Result<(), Box<dyn Error>> {
         println!("Disabling Secure Boot for GRUB");
         Ok(())
@@ -244,7 +269,7 @@ impl BootloaderManager {
     pub fn new(bootloader: Box<dyn Bootloader>) -> Self {
         Self { bootloader }
     }
-    
+
     /// Template method - defines the bootloader management workflow
     pub fn manage_bootloader(&self, action: &str) -> Result<(), Box<dyn Error>> {
         match action {
@@ -267,8 +292,13 @@ mod tests {
     #[test]
     fn test_add_and_select_default_aaa() {
         let mut cfg = BootloaderConfig::new();
-        cfg.add_entry(BootEntry { id: "0001".into(), title: "SigmaOS".into(),
-            loader: "/EFI/sigmaos.efi".into(), options: vec![] }).unwrap();
+        cfg.add_entry(BootEntry {
+            id: "0001".into(),
+            title: "SigmaOS".into(),
+            loader: "/EFI/sigmaos.efi".into(),
+            options: vec![],
+        })
+        .unwrap();
         cfg.set_default("0001");
         assert!(cfg.default_entry().is_some());
     }
@@ -276,34 +306,41 @@ mod tests {
     #[test]
     fn test_duplicate_rejected_aaa() {
         let mut cfg = BootloaderConfig::new();
-        let e = BootEntry { id: "x".into(), title: "x".into(),
-            loader: "".into(), options: vec![] };
+        let e = BootEntry {
+            id: "x".into(),
+            title: "x".into(),
+            loader: "".into(),
+            options: vec![],
+        };
         cfg.add_entry(e.clone()).unwrap();
-        assert!(matches!(cfg.add_entry(e), Err(BootloaderError::DuplicateEntry(_))));
+        assert!(matches!(
+            cfg.add_entry(e),
+            Err(BootloaderError::DuplicateEntry(_))
+        ));
     }
-    
+
     #[test]
     fn test_systemd_boot_creation() {
         let systemd_boot = SystemdBoot::new("/boot/efi");
         assert_eq!(systemd_boot.esp_path, "/boot/efi");
     }
-    
+
     #[test]
     fn test_grub_creation() {
         let grub = Grub::new("/dev/sda");
         assert_eq!(grub.install_device, "/dev/sda");
     }
-    
+
     #[test]
     fn test_bootloader_factory() {
         let systemd_boot = BootloaderFactory::create_bootloader("systemd-boot", "/boot/efi");
         let grub = BootloaderFactory::create_bootloader("grub", "/dev/sda");
-        
+
         // Both are Bootloader trait objects - polymorphism
         let _ = systemd_boot.install();
         let _ = grub.install();
     }
-    
+
     #[test]
     fn test_bootloader_manager() {
         let bootloader = BootloaderFactory::create_bootloader("systemd-boot", "/boot/efi");
@@ -311,7 +348,7 @@ mod tests {
         let result = manager.manage_bootloader("list");
         assert!(result.is_ok());
     }
-    
+
     #[test]
     fn test_polymorphism() {
         // Both SystemdBoot and GRUB implement Bootloader trait
@@ -319,7 +356,7 @@ mod tests {
             Box::new(SystemdBoot::new("/boot/efi")),
             Box::new(Grub::new("/dev/sda")),
         ];
-        
+
         // Can use them interchangeably
         for bootloader in bootloaders {
             let _ = bootloader.list_entries();
