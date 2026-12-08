@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! SigmaOS-bootloader: Unified bootloader configuration with OOPS principles
 //!
 //! OOPS Principles Applied:

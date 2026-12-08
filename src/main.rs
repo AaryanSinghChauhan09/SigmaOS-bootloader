@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 // SigmaOS Bootloader CLI
 // Command-Query Separation: Read operations separate from write operations
 // Interface Segregation: Small, focused interfaces
