@@ -35,11 +35,6 @@ pub const EfiSystemTable = extern struct {
     configuration_table: *opaque {},
 };
 
-pub fn parseMemoryMap() void {}
-pub fn loadKernelElf() void {}
-pub fn detectAcpiRsdp() void {}
-pub fn initGop() void {}
-
 test "EfiTableHeader size" {
     try std.testing.expectEqual(@sizeOf(EfiTableHeader), 24);
 }
