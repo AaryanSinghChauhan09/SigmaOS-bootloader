@@ -29,6 +29,10 @@ Inspired by: systemd-boot / GRUB
 - Study the named open-source counterpart(s) for interface,
   edge-case, and packaging conventions; adopt what fits SigmaOS
   identity and record deliberate divergences in the wiki.
+- systemd counterpart: follow unit-file conventions —
+  `[Unit]`/`[Service]`/`[Install]` sections, `Type=`/`ExecStart=`
+  semantics, `systemctl enable` vs `[Install]` WantedBy,
+  journal logging, and tmpfiles.d/sysusers.d drop-ins.
 Fleet-wide rules (apply to every change in this repo):
 
 - SigmaOS-native code and docs only — no upstream project references;
