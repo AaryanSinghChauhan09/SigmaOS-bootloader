@@ -1,0 +1,4 @@
+[component]
+name="SigmaOS-bootloader"
+tier=1
+language="rust"
