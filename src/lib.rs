@@ -36,6 +36,8 @@ pub struct BootloaderConfig {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BootloaderError {
+    InvalidBootloaderType(String),
+    InvalidEntryValue(String),
     DuplicateEntry(String),
     EntryNotFound(String),
     InvalidTimeout,
@@ -46,6 +48,8 @@ pub enum BootloaderError {
 impl fmt::Display for BootloaderError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::InvalidBootloaderType(kind) => write!(f, "unknown bootloader type: {kind}"),
+            Self::InvalidEntryValue(value) => write!(f, "invalid boot entry value: {value}"),
             Self::DuplicateEntry(id) => write!(f, "duplicate entry {:?}", id),
             Self::EntryNotFound(id) => write!(f, "entry {:?} not found", id),
             Self::InvalidTimeout => write!(f, "timeout must be non-negative"),
@@ -56,6 +60,48 @@ impl fmt::Display for BootloaderError {
 }
 
 impl std::error::Error for BootloaderError {}
+
+fn validate_kernel_entry(
+    version: &str,
+    kernel_path: &str,
+    initrd_path: &str,
+) -> Result<(), BootloaderError> {
+    validate_kernel_version(version)?;
+    for (label, path) in [("kernel path", kernel_path), ("initrd path", initrd_path)] {
+        if !path.starts_with('/')
+            || path[1..].is_empty()
+            || !path
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '_' | '+' | '-'))
+            || path.split('/').any(|part| part == "." || part == "..")
+        {
+            return Err(BootloaderError::InvalidEntryValue(label.into()));
+        }
+    }
+    Ok(())
+}
+
+fn validate_kernel_version(version: &str) -> Result<(), BootloaderError> {
+    if version.is_empty()
+        || !version
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | '-'))
+    {
+        return Err(BootloaderError::InvalidEntryValue("kernel version".into()));
+    }
+    Ok(())
+}
+
+fn validate_entry_id(entry_id: &str) -> Result<(), BootloaderError> {
+    if entry_id.is_empty()
+        || !entry_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | '-' | ' '))
+    {
+        return Err(BootloaderError::InvalidEntryValue("entry id".into()));
+    }
+    Ok(())
+}
 
 impl BootloaderConfig {
     pub fn new() -> Self {
@@ -318,6 +364,7 @@ impl Bootloader for SystemdBoot {
         initrd_path: &str,
     ) -> Result<(), Box<dyn Error>> {
         use std::fs;
+        validate_kernel_entry(kernel_version, kernel_path, initrd_path)?;
         let dir = self.entries_dir();
         fs::create_dir_all(&dir)?;
         let conf = dir.join(Self::entry_conf_name(kernel_version));
@@ -330,31 +377,19 @@ impl Bootloader for SystemdBoot {
 
     fn remove_kernel_entry(&self, kernel_version: &str) -> Result<(), Box<dyn Error>> {
         use std::fs;
+        validate_kernel_version(kernel_version)?;
         let dir = self.entries_dir();
         if !dir.is_dir() {
             return Err(format!("no entries dir at {}", dir.display()).into());
         }
-        let needle = kernel_version.replace(
-            |c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.'),
-            "_",
-        );
-        let mut removed = 0;
-        for ent in fs::read_dir(&dir)? {
-            let ent = ent?;
-            let name = ent.file_name().to_string_lossy().into_owned();
-            if name.ends_with(".conf") && name.contains(&needle) {
-                fs::remove_file(ent.path())?;
-                removed += 1;
-            }
-        }
-        if removed == 0 {
-            return Err(format!("no boot entry for kernel {kernel_version}").into());
-        }
+        let entry = dir.join(format!("sigmaos-{kernel_version}.conf"));
+        fs::remove_file(entry)?;
         Ok(())
     }
 
     fn set_default_entry(&self, entry_id: &str) -> Result<(), Box<dyn Error>> {
         use std::fs;
+        validate_entry_id(entry_id)?;
         let conf = self.loader_dir().join("loader.conf");
         let mut text = if conf.exists() {
             fs::read_to_string(&conf)?
@@ -468,14 +503,14 @@ fn grub_defaults() -> std::path::PathBuf {
     grub_etc().join("default/grub")
 }
 
-/// Remove `menuentry` blocks whose text contains `needle`.
+/// Remove `menuentry` blocks whose quoted title exactly matches `needle`.
 fn filter_menuentries(text: &str, needle: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut skip = false;
     for line in text.lines() {
         let t = line.trim_start();
         if t.starts_with("menuentry ") || t.starts_with("submenu ") {
-            skip = line.contains(needle);
+            skip = menuentry_title(t).is_some_and(|title| title == needle);
         }
         if !skip {
             out.push_str(line);
@@ -486,6 +521,17 @@ fn filter_menuentries(text: &str, needle: &str) -> String {
         }
     }
     out
+}
+
+fn menuentry_title(line: &str) -> Option<&str> {
+    let rest = line.strip_prefix("menuentry ")?;
+    let quote = rest.chars().next()?;
+    if quote != '\'' && quote != '"' {
+        return None;
+    }
+    let title = &rest[1..];
+    let end = title.find(quote)?;
+    Some(&title[..end])
 }
 
 /// Honest error for Secure Boot operations: firmware-owned state.
@@ -525,6 +571,7 @@ impl Grub {
         initrd_path: &str,
     ) -> Result<(), Box<dyn Error>> {
         use std::fs;
+        validate_kernel_entry(kernel_version, kernel_path, initrd_path)?;
         let custom = grub_custom();
         if let Some(parent) = custom.parent() {
             fs::create_dir_all(parent)?;
@@ -547,12 +594,13 @@ impl Grub {
     /// regenerate grub.cfg.
     fn remove_menuentry(kernel_version: &str) -> Result<(), Box<dyn Error>> {
         use std::fs;
+        validate_kernel_version(kernel_version)?;
         let custom = grub_custom();
         if !custom.exists() {
             return Err(format!("{} does not exist", custom.display()).into());
         }
         let text = fs::read_to_string(&custom)?;
-        let filtered = filter_menuentries(&text, kernel_version);
+        let filtered = filter_menuentries(&text, &format!("SigmaOS {kernel_version}"));
         if filtered == text {
             return Err(format!("no menuentry for kernel {kernel_version}").into());
         }
@@ -563,6 +611,7 @@ impl Grub {
     /// Set GRUB_DEFAULT in /etc/default/grub and regenerate grub.cfg.
     fn set_grub_default(entry_id: &str) -> Result<(), Box<dyn Error>> {
         use std::fs;
+        validate_entry_id(entry_id)?;
         let def = grub_defaults();
         if !def.exists() {
             return Err(format!("{} does not exist", def.display()).into());
@@ -690,11 +739,14 @@ impl Bootloader for Grub {
 pub struct BootloaderFactory;
 
 impl BootloaderFactory {
-    pub fn create_bootloader(bootloader_type: &str, config: &str) -> Box<dyn Bootloader> {
+    pub fn create_bootloader(
+        bootloader_type: &str,
+        config: &str,
+    ) -> Result<Box<dyn Bootloader>, BootloaderError> {
         match bootloader_type {
-            "systemd-boot" => Box::new(SystemdBoot::new(config)),
-            "grub" => Box::new(Grub::new(config)),
-            _ => panic!("Unknown bootloader type: {}", bootloader_type),
+            "systemd-boot" => Ok(Box::new(SystemdBoot::new(config))),
+            "grub" => Ok(Box::new(Grub::new(config))),
+            other => Err(BootloaderError::InvalidBootloaderType(other.to_string())),
         }
     }
 }
@@ -712,16 +764,54 @@ impl BootloaderManager {
 
     /// Template method - defines the bootloader management workflow
     pub fn manage_bootloader(&self, action: &str) -> Result<(), Box<dyn Error>> {
+        self.manage_action(action, &[])
+    }
+
+    /// Dispatch a bootloader action with its positional arguments.
+    pub fn manage_action(&self, action: &str, args: &[String]) -> Result<(), Box<dyn Error>> {
         match action {
-            "install" => self.bootloader.install(),
-            "uninstall" => self.bootloader.uninstall(),
+            "install" if args.is_empty() => self.bootloader.install(),
+            "uninstall" if args.is_empty() => self.bootloader.uninstall(),
             "list" => {
+                require_arg_count(action, args, 0)?;
                 let entries = self.bootloader.list_entries()?;
-                println!("Boot entries: {:?}", entries);
+                if entries.is_empty() {
+                    println!("No boot entries found.");
+                }
+                for entry in entries {
+                    println!("{}\t{}\t{}", entry.id, entry.title, entry.loader);
+                }
                 Ok(())
             }
-            _ => Err("Unknown action".into()),
+            "add-entry" => {
+                require_arg_count(action, args, 3)?;
+                self.bootloader
+                    .add_kernel_entry(&args[0], &args[1], &args[2])
+            }
+            "remove-entry" => {
+                require_arg_count(action, args, 1)?;
+                self.bootloader.remove_kernel_entry(&args[0])
+            }
+            "set-default" => {
+                require_arg_count(action, args, 1)?;
+                self.bootloader.set_default_entry(&args[0])
+            }
+            "enable-secure-boot" if args.is_empty() => self.bootloader.enable_secure_boot(),
+            "disable-secure-boot" if args.is_empty() => self.bootloader.disable_secure_boot(),
+            _ => Err(format!("unknown action or invalid argument count: {action}").into()),
         }
+    }
+}
+
+fn require_arg_count(action: &str, args: &[String], expected: usize) -> Result<(), Box<dyn Error>> {
+    if args.len() == expected {
+        Ok(())
+    } else {
+        Err(format!(
+            "{action} expects {expected} argument(s), received {}",
+            args.len()
+        )
+        .into())
     }
 }
 
@@ -773,8 +863,9 @@ mod tests {
 
     #[test]
     fn test_bootloader_factory() {
-        let systemd_boot = BootloaderFactory::create_bootloader("systemd-boot", "/boot/efi");
-        let grub = BootloaderFactory::create_bootloader("grub", "/dev/sda");
+        let systemd_boot =
+            BootloaderFactory::create_bootloader("systemd-boot", "/boot/efi").unwrap();
+        let grub = BootloaderFactory::create_bootloader("grub", "/dev/sda").unwrap();
 
         // Both are Bootloader trait objects - polymorphism.
         // list_entries is side-effect free; install() would touch real
@@ -785,7 +876,7 @@ mod tests {
 
     #[test]
     fn test_bootloader_manager() {
-        let bootloader = BootloaderFactory::create_bootloader("systemd-boot", "/boot/efi");
+        let bootloader = BootloaderFactory::create_bootloader("systemd-boot", "/boot/efi").unwrap();
         let manager = BootloaderManager::new(bootloader);
         let result = manager.manage_bootloader("list");
         assert!(result.is_ok());
