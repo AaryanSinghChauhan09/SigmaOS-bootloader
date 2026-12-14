@@ -8,10 +8,10 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-bootloader
 - **Description:** Bootloader configuration & chainload manager
-- **Implementation:** Rust crate — 2 source file(s), ~966 LOC
+- **Implementation:** Rust crate — 2 source file(s), ~1071 LOC
 - **Language:** rust · **Maturity:** unknown
 - **Tests:** `tests/` present · **CI workflows:** 3
-- **Last commit:** docs: add STATUS.md with status, connections, AI rules, and roadmap (2026-12-08)
+- **Last commit:** fix(bootloader): harden entry validation and CLI error handling (2026-12-14)
 - **Working tree:** clean
 
 ## Connection status
