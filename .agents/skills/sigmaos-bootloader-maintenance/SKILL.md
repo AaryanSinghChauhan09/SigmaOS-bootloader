@@ -1,6 +1,6 @@
 ---
 name: sigmaos-bootloader-maintenance
-description: Maintain SigmaOS-bootloader (system): Bootloader configuration & chainload manager
+description: "Maintain SigmaOS-bootloader (system): Bootloader configuration & chainload manager"
 ---
 
 # SigmaOS-bootloader Maintenance & Parity Skill
