@@ -61,3 +61,12 @@ Architectural and reliability patterns inspired by mature open-source components
 1. Implement DAG-based service dependency resolution, socket activation, and readiness notification (`sd_notify`/s6 pattern).
 2. Enforce per-service cgroups v2 resource limits, capability bounding sets, and structured journal logging.
 3. Add deterministic chaos/restart-backoff integration tests for crash loops and graceful shutdown timeouts.
+
+## Debian-Edition Readiness
+
+SigmaOS ships two base tracks (Arch pacman / Debian trixie apt). This component's Debian-track obligations:
+
+- [ ] Chainload manager must support systemd-boot (Arch) and
+      GRUB/shim (Debian) targets; detect ESP + firmware mode per track.
+- [ ] Reuse `SigmaOS-ISO` QEMU e2e harness to verify bootloader install
+      on the Debian image, not just the Arch image.
