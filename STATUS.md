@@ -70,3 +70,13 @@ SigmaOS ships two base tracks (Arch pacman / Debian trixie apt). This component'
       GRUB/shim (Debian) targets; detect ESP + firmware mode per track.
 - [ ] Reuse `SigmaOS-ISO` QEMU e2e harness to verify bootloader install
       on the Debian image, not just the Arch image.
+
+<!-- sigmaos-whats-next:begin -->
+
+## What's next
+
+- **Declared maturity:** `implemented`
+- Harden edge cases, extend differential tests against the reference behavior, and wire the component into the ISO image / dependent suites.
+- Agent entry points: `AGENTS.md` (rules), `STATUS.md` (current state + fleet connections), `COMPONENT.toml` (contract), `wiki/` (full docs).
+
+<!-- sigmaos-whats-next:end -->
