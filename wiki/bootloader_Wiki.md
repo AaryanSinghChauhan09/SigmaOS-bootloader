@@ -8,7 +8,7 @@ SigmaOS-bootloader is a SigmaOS component. **Tier:** 0
 
 **Provides:** (none declared)
 
-**Depends on:** (none)
+**Depends on:** `SigmaOS-system`
 
 **License:** GPL-3.0-or-later · **Maturity:** Implemented
 
