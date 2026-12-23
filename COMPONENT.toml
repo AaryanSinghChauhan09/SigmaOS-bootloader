@@ -1,6 +1,7 @@
 [component]
 name = "SigmaOS-bootloader"
 description = "Bootloader configuration & chainload manager"
+language = "rust"
 license = "GPL-3.0-or-later"
 version = "0.1.0"
 tier = 0
@@ -15,3 +16,4 @@ depends_on = ["SigmaOS-system"]
 
 [maturity]
 status = "Implemented"
+test_evidence = "component-ci workflow runs fmt/clippy/build/test"
