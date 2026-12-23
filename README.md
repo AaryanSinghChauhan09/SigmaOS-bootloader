@@ -1,7 +1,7 @@
 # SigmaOS-bootloader
 
 - **Description:** Bootloader configuration & chainload manager
-- **Language:** Rust · **Maturity:** implemented
+- **Language:** Rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~1071 non-empty LOC
 - **Tests:** `tests/` present
 - **Depends on:** `SigmaOS-system`
